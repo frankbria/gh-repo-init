@@ -15,7 +15,7 @@ set -euo pipefail
 #   CLAUDE_CODE_OAUTH_TOKEN  from $CLAUDE_CODE_OAUTH_TOKEN or interactive paste ('claude setup-token')
 
 GLM_CALLER_URL="https://raw.githubusercontent.com/frankbria/glm-review/main/caller.yml"
-TEMPLATES_URL="https://raw.githubusercontent.com/frankbria/gh-repo-init/main/templates"
+TEMPLATES_DIR="$(cd "$(dirname "$0")" && pwd)/templates"
 
 repo=$(gh repo view --json nameWithOwner --jq .nameWithOwner 2>/dev/null) || {
   echo "error: no GitHub remote here. Create one first: gh repo create <name> --source . --push" >&2
@@ -26,20 +26,23 @@ echo "Bootstrapping $repo"
 mkdir -p .github/workflows
 added=()
 
-fetch() { # fetch <url> <dest>
-  if [ -e "$2" ]; then
-    echo "skip:   $2 (exists)"
+install_file() { # install_file <curl|cp> <src> <dest>
+  if [ -e "$3" ]; then
+    echo "skip:   $3 (exists)"
   else
-    curl -fsSL "$1" -o "$2"
-    added+=("$2")
-    echo "add:    $2"
+    case "$1" in
+      curl) curl -fsSL "$2" -o "$3" ;;
+      cp) cp "$2" "$3" ;;
+    esac
+    added+=("$3")
+    echo "add:    $3"
   fi
 }
 
-fetch "$GLM_CALLER_URL" .github/workflows/glm-review.yml
-fetch "$TEMPLATES_URL/claude.yml" .github/workflows/claude.yml
-fetch "$TEMPLATES_URL/claude-code-review.yml" .github/workflows/claude-code-review.yml
-fetch "$TEMPLATES_URL/pre-commit-config.yaml" .pre-commit-config.yaml
+install_file curl "$GLM_CALLER_URL" .github/workflows/glm-review.yml
+install_file cp "$TEMPLATES_DIR/claude.yml" .github/workflows/claude.yml
+install_file cp "$TEMPLATES_DIR/claude-code-review.yml" .github/workflows/claude-code-review.yml
+install_file cp "$TEMPLATES_DIR/pre-commit-config.yaml" .pre-commit-config.yaml
 
 secret_missing() {
   ! gh secret list 2>/dev/null | awk '{print $1}' | grep -qxF "$1"

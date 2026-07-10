@@ -27,4 +27,4 @@ Secrets:
 - `ZHIPU_API_KEY` — taken from `$ZHIPU_API_KEY` or the local opencode auth store (`~/.local/share/opencode/auth.json`).
 - `CLAUDE_CODE_OAUTH_TOKEN` — taken from `$CLAUDE_CODE_OAUTH_TOKEN`, or prompted interactively (generate with `claude setup-token`).
 
-New files are committed and pushed to the current branch. The GLM caller is fetched from `glm-review/caller.yml` and the Claude templates from this repo's `templates/`, so improvements propagate to future inits without reinstalling the extension.
+New files are committed and pushed to the current branch. The GLM caller is fetched from `glm-review/caller.yml` and the Claude templates ship inside the extension, so improvements propagate to future inits without reinstalling the extension.
