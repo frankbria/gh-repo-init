@@ -20,7 +20,7 @@ Installs (skipping anything that already exists — safe to re-run):
 | `.github/workflows/glm-review.yml` | GLM-5.2 inline bug-hunting review ([frankbria/glm-review](https://github.com/frankbria/glm-review)) |
 | `.github/workflows/claude.yml` | `@claude` comment responder |
 | `.github/workflows/claude-code-review.yml` | General Claude PR review (quality/security/tests) |
-| `.pre-commit-config.yaml` | Starter hooks (yaml, whitespace, private keys, actionlint) |
+| `.pre-commit-config.yaml` | Starter hooks (yaml, whitespace, large files, actionlint) |
 
 Secrets:
 
