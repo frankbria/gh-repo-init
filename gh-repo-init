@@ -85,7 +85,9 @@ fi
 
 if [ "${#added[@]}" -gt 0 ]; then
   git add "${added[@]}"
-  git commit -m "Bootstrap review workflows and pre-commit config (gh repo-init)"
+  # retry once: pre-commit hooks may auto-fix files on the first attempt
+  git commit -m "Bootstrap review workflows and pre-commit config (gh repo-init)" ||
+    { git add "${added[@]}"; git commit -m "Bootstrap review workflows and pre-commit config (gh repo-init)"; }
   git push
   echo "done:   committed and pushed ${#added[@]} file(s)"
 else
