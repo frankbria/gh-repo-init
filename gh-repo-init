@@ -1,0 +1,93 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# gh repo-init — bootstrap a fresh GitHub repo with review workflows,
+# secrets, and pre-commit config. Idempotent: existing files and secrets
+# are left untouched, so it is safe to re-run.
+#
+# Installs:
+#   .github/workflows/glm-review.yml          GLM-5.2 inline bug-hunting review (frankbria/glm-review)
+#   .github/workflows/claude.yml              @claude comment responder
+#   .github/workflows/claude-code-review.yml  general Claude PR review
+#   .pre-commit-config.yaml                   starter pre-commit hooks
+# Secrets:
+#   ZHIPU_API_KEY            from $ZHIPU_API_KEY or ~/.local/share/opencode/auth.json
+#   CLAUDE_CODE_OAUTH_TOKEN  from $CLAUDE_CODE_OAUTH_TOKEN or interactive paste ('claude setup-token')
+
+GLM_CALLER_URL="https://raw.githubusercontent.com/frankbria/glm-review/main/caller.yml"
+TEMPLATES_URL="https://raw.githubusercontent.com/frankbria/gh-repo-init/main/templates"
+
+repo=$(gh repo view --json nameWithOwner --jq .nameWithOwner 2>/dev/null) || {
+  echo "error: no GitHub remote here. Create one first: gh repo create <name> --source . --push" >&2
+  exit 1
+}
+echo "Bootstrapping $repo"
+
+mkdir -p .github/workflows
+added=()
+
+fetch() { # fetch <url> <dest>
+  if [ -e "$2" ]; then
+    echo "skip:   $2 (exists)"
+  else
+    curl -fsSL "$1" -o "$2"
+    added+=("$2")
+    echo "add:    $2"
+  fi
+}
+
+fetch "$GLM_CALLER_URL" .github/workflows/glm-review.yml
+fetch "$TEMPLATES_URL/claude.yml" .github/workflows/claude.yml
+fetch "$TEMPLATES_URL/claude-code-review.yml" .github/workflows/claude-code-review.yml
+fetch "$TEMPLATES_URL/pre-commit-config.yaml" .pre-commit-config.yaml
+
+secret_missing() {
+  ! gh secret list 2>/dev/null | awk '{print $1}' | grep -qxF "$1"
+}
+
+if secret_missing ZHIPU_API_KEY; then
+  if [ -n "${ZHIPU_API_KEY:-}" ]; then
+    printf %s "$ZHIPU_API_KEY" | gh secret set ZHIPU_API_KEY
+    echo "secret: ZHIPU_API_KEY set (from env)"
+  elif [ -f "$HOME/.local/share/opencode/auth.json" ] && command -v jq >/dev/null; then
+    jq -rej '."zai-coding-plan".key' "$HOME/.local/share/opencode/auth.json" | gh secret set ZHIPU_API_KEY
+    echo "secret: ZHIPU_API_KEY set (from opencode auth store)"
+  else
+    echo "warn:   ZHIPU_API_KEY not found (env or opencode auth store) — GLM review will fail until you set it" >&2
+  fi
+else
+  echo "skip:   ZHIPU_API_KEY (already set)"
+fi
+
+if secret_missing CLAUDE_CODE_OAUTH_TOKEN; then
+  if [ -n "${CLAUDE_CODE_OAUTH_TOKEN:-}" ]; then
+    printf %s "$CLAUDE_CODE_OAUTH_TOKEN" | gh secret set CLAUDE_CODE_OAUTH_TOKEN
+    echo "secret: CLAUDE_CODE_OAUTH_TOKEN set (from env)"
+  elif [ -t 0 ]; then
+    read -rsp "Paste CLAUDE_CODE_OAUTH_TOKEN from 'claude setup-token' (empty to skip): " tok
+    echo
+    if [ -n "$tok" ]; then
+      printf %s "$tok" | gh secret set CLAUDE_CODE_OAUTH_TOKEN
+      echo "secret: CLAUDE_CODE_OAUTH_TOKEN set"
+    else
+      echo "warn:   CLAUDE_CODE_OAUTH_TOKEN skipped — Claude workflows will fail until you set it" >&2
+    fi
+  else
+    echo "warn:   CLAUDE_CODE_OAUTH_TOKEN not set — Claude workflows will fail until you set it" >&2
+  fi
+else
+  echo "skip:   CLAUDE_CODE_OAUTH_TOKEN (already set)"
+fi
+
+if [ -f .pre-commit-config.yaml ] && command -v pre-commit >/dev/null; then
+  pre-commit install >/dev/null && echo "hook:   pre-commit installed"
+fi
+
+if [ "${#added[@]}" -gt 0 ]; then
+  git add "${added[@]}"
+  git commit -m "Bootstrap review workflows and pre-commit config (gh repo-init)"
+  git push
+  echo "done:   committed and pushed ${#added[@]} file(s)"
+else
+  echo "done:   nothing to commit — already bootstrapped"
+fi
