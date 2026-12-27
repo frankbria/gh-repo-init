@@ -4,8 +4,8 @@
 
 Every new repo needs the same plumbing before its first pull request: review workflows, the secrets they
 read, and a pre-commit config. `gh repo-init` adds them to the repo you're in, sets the secrets it can find,
-and commits and pushes the result. Anything already there is skipped, so you can run it again on a repo
-that's partly set up.
+and commits and pushes the result. Files that already exist, and secrets the repo already lists, are skipped,
+so you can run it again on a repo that's partly set up (see [Secrets](#secrets) for the one exception).
 
 ## Install
 
@@ -67,8 +67,8 @@ ship inside this extension. To get newer versions of them, run `gh extension upg
 ## Secrets
 
 The command sets two repository secrets. It checks `gh secret list` first and skips a secret that's listed.
-If that list can't be read (for example, without admin rights on the repo), every secret looks missing, and
-it sets them anyway, replacing any existing value.
+If that list can't be read, it treats both secrets as missing. It can then overwrite an existing value, but
+only if it finds a replacement value (below) and you have permission to set secrets.
 
 | Secret | Where the command looks for it | If it finds nothing |
 |---|---|---|
@@ -94,10 +94,12 @@ The glm-review caller can also use `OPENAI_API_KEY` and `KIMI_API_KEY` for its C
   review workflows and pre-commit config (gh repo-init)". The commit also includes anything that was already
   staged (see the warning above). If the first commit fails, for example because a pre-commit hook fixed a
   file, it stages its files again and retries once.
-- **Push**: a plain `git push`, so it follows your git config. It fails if the branch has no upstream yet.
+- **Push**: a plain `git push`, so it follows your git config. It can fail if the branch has no upstream yet, depending on your git config.
   If the push fails, the commit already exists locally: push it yourself (`git push -u origin <branch>`).
   Running `gh repo-init` again won't push it, because the files now exist and it has nothing to add.
-- **Stops on errors**: apart from the pre-commit hook step, the script exits on the first failing command.
+- **Stops on errors**: the script exits on the first failing command, with three exceptions: a failed
+  `gh secret list` (both secrets are treated as missing), a failed `pre-commit install`, and a failed first
+  commit attempt (which triggers the retry).
   If both commit attempts fail, the new files are left staged for you to commit by hand.
 
 ## License
